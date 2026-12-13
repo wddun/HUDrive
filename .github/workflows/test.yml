@@ -1,0 +1,27 @@
+name: Tests
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$latest"
+          xcodebuild -version
+      - name: Run unit tests on an iPhone simulator
+        run: |
+          udid=$(xcrun simctl list devices available iPhone -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          cands=[x for k,v in sorted(d.items()) for x in v if x['name'].startswith('iPhone') and 'Pro' not in x['name'] and 'Air' not in x['name'] and 'Plus' not in x['name'] and 'Max' not in x['name']]
+          print((cands or [x for v in d.values() for x in v if x['name'].startswith('iPhone')])[-1]['udid'])")
+          xcodebuild test \
+            -project HUDrive.xcodeproj \
+            -scheme HUDrive \
+            -destination "id=$udid" \
+            -only-testing:HUDriveTests \
+            CODE_SIGNING_ALLOWED=NO
